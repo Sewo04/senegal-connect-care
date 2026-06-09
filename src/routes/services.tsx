@@ -1,0 +1,142 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+
+export const Route = createFileRoute("/services")({
+  head: () => ({
+    meta: [
+      { title: "Services — MediLink" },
+      { name: "description", content: "Découvrez les services d'orientation médicale, d'urgence et de relais santé proposés par MediLink." },
+      { property: "og:title", content: "Services — MediLink" },
+      { property: "og:description", content: "Liste des services MediLink par zone et délai moyen." },
+    ],
+  }),
+  component: ServicesPage,
+});
+
+type Category = "Orientation médicale" | "Urgence" | "Relais santé";
+type Status = "Disponible" | "Indisponible";
+
+interface Service {
+  name: string;
+  zone: string;
+  delay: string;
+  status: Status;
+  category: Category;
+}
+
+const services: Service[] = [
+  { name: "Orientation médicale rapide", zone: "Bakakak, Bambey", delay: "10 min", status: "Disponible", category: "Orientation médicale" },
+  { name: "Appel d'urgence prioritaire", zone: "Bambey Centre", delay: "5 min", status: "Disponible", category: "Urgence" },
+  { name: "Relais santé communautaire", zone: "Ndangalma", delay: "15 min", status: "Indisponible", category: "Relais santé" },
+  { name: "Orientation vers poste de santé", zone: "Dinguiraye", delay: "12 min", status: "Disponible", category: "Orientation médicale" },
+  { name: "Assistance faible connectivité", zone: "Lambaye", delay: "8 min", status: "Disponible", category: "Orientation médicale" },
+  { name: "Suivi et orientation non urgente", zone: "Khourou Mbacké", delay: "20 min", status: "Disponible", category: "Relais santé" },
+];
+
+const filters = ["Tous", "Orientation médicale", "Urgence", "Relais santé"] as const;
+type Filter = (typeof filters)[number];
+
+function ServicesPage() {
+  const [active, setActive] = useState<Filter>("Tous");
+
+  const visible = useMemo(
+    () => (active === "Tous" ? services : services.filter((s) => s.category === active)),
+    [active]
+  );
+
+  return (
+    <section className="py-12 md:py-20">
+      <div className="mx-auto max-w-6xl px-4 md:px-6">
+        <header className="mb-10 md:mb-12">
+          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight">Nos services</h1>
+          <p className="mt-3 text-muted-foreground text-lg max-w-2xl">
+            Explorez les services disponibles dans votre zone et leurs délais moyens de prise en charge.
+          </p>
+        </header>
+
+        {/* Filters */}
+        <div className="flex flex-wrap gap-2 mb-8">
+          {filters.map((f) => {
+            const isActive = active === f;
+            return (
+              <button
+                key={f}
+                onClick={() => setActive(f)}
+                className={
+                  "px-4 py-2 rounded-full text-sm font-medium border transition-all " +
+                  (isActive
+                    ? "bg-primary text-primary-foreground border-primary shadow-[var(--shadow-soft)]"
+                    : "bg-background text-muted-foreground border-border hover:border-primary hover:text-primary")
+                }
+              >
+                {f}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden md:block bg-card border border-border rounded-2xl overflow-hidden shadow-[var(--shadow-card)]">
+          <table className="w-full">
+            <thead className="bg-secondary/60 text-sm">
+              <tr className="text-left">
+                <th className="px-6 py-4 font-semibold">Service</th>
+                <th className="px-6 py-4 font-semibold">Zone</th>
+                <th className="px-6 py-4 font-semibold">Délai moyen</th>
+                <th className="px-6 py-4 font-semibold">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((s, i) => (
+                <tr key={s.name} className={"border-t border-border " + (i % 2 ? "bg-background" : "bg-card")}>
+                  <td className="px-6 py-4 font-medium">{s.name}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{s.zone}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{s.delay}</td>
+                  <td className="px-6 py-4">
+                    <StatusBadge status={s.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile cards */}
+        <div className="md:hidden grid gap-4">
+          {visible.map((s) => (
+            <div key={s.name} className="bg-card border border-border rounded-xl p-5 shadow-[var(--shadow-card)]">
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <h3 className="font-semibold">{s.name}</h3>
+                <StatusBadge status={s.status} />
+              </div>
+              <dl className="text-sm space-y-1.5 text-muted-foreground">
+                <div className="flex justify-between"><dt>Zone</dt><dd className="text-foreground">{s.zone}</dd></div>
+                <div className="flex justify-between"><dt>Délai moyen</dt><dd className="text-foreground">{s.delay}</dd></div>
+                <div className="flex justify-between"><dt>Catégorie</dt><dd className="text-foreground">{s.category}</dd></div>
+              </dl>
+            </div>
+          ))}
+        </div>
+
+        {visible.length === 0 && (
+          <p className="text-center py-10 text-muted-foreground">Aucun service dans cette catégorie.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function StatusBadge({ status }: { status: Status }) {
+  const ok = status === "Disponible";
+  return (
+    <span
+      className={
+        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold " +
+        (ok ? "bg-success/10 text-success" : "bg-muted text-muted-foreground")
+      }
+    >
+      <span className={"w-1.5 h-1.5 rounded-full " + (ok ? "bg-success" : "bg-muted-foreground")} />
+      {status}
+    </span>
+  );
+}
