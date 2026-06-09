@@ -38,11 +38,60 @@ type Filter = (typeof filters)[number];
 
 function ServicesPage() {
   const [active, setActive] = useState<Filter>("Tous");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
 
   const visible = useMemo(
     () => (active === "Tous" ? services : services.filter((s) => s.category === active)),
     [active]
   );
+
+  async function handleConsult(e: React.FormEvent) {
+    e.preventDefault();
+    if (!query.trim() || loading) return;
+    setError(null);
+    setResult(null);
+    setLoading(true);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const res = await fetch("https://api.dify.ai/v1/workflows/run", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer app-SEbYGwkwYlxRs9UCexrVQaTF",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          inputs: { query },
+          response_mode: "blocking",
+          user: "MediLink-" + Date.now(),
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error("http");
+      const data = await res.json();
+      const outputs = data?.data?.outputs;
+      const text =
+        typeof outputs === "string"
+          ? outputs
+          : outputs?.text || outputs?.answer || outputs?.result || JSON.stringify(outputs, null, 2);
+      setResult(text || "Aucune réponse reçue.");
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("La réponse prend trop de temps — réessayez");
+      } else {
+        setError("Service temporairement indisponible");
+      }
+    } finally {
+      clearTimeout(timeout);
+      setLoading(false);
+    }
+  }
+
 
   return (
     <section className="py-12 md:py-20">
